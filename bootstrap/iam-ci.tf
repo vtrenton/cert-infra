@@ -87,8 +87,9 @@ resource "aws_iam_role_policy" "ci_plan" {
   policy   = data.aws_iam_policy_document.ci_plan[each.key].json
 }
 
-# ---- apply: PowerUser (everything but IAM), plus passing the cert-* roles ----
-# IAM roles are all created here in bootstrap, so CI never needs to create them.
+# ---- apply: PowerUser (everything but IAM), plus its own workload roles ----
+# A repo's stack may create roles only at /workload/cert-<p>-*, and only with
+# the cert-workload-boundary attached. CI roles live at / and are out of reach.
 
 resource "aws_iam_role" "ci_apply" {
   for_each           = local.repos
@@ -112,9 +113,42 @@ data "aws_iam_policy_document" "ci_apply" {
     resources = ["*"]
   }
   statement {
-    sid       = "PassCertRoles"
-    actions   = ["iam:PassRole"]
-    resources = ["arn:aws:iam::${local.account_id}:role/cert-*"]
+    sid     = "PassCertRoles"
+    actions = ["iam:PassRole"]
+    resources = [
+      "arn:aws:iam::${local.account_id}:role/cert-*",
+      "arn:aws:iam::${local.account_id}:role${local.workload_role_path}${each.value}-*",
+    ]
+  }
+  # Create and change own workload roles, only with the boundary attached.
+  statement {
+    sid = "WorkloadRolesWithBoundary"
+    actions = [
+      "iam:CreateRole",
+      "iam:PutRolePermissionsBoundary",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy",
+    ]
+    resources = ["arn:aws:iam::${local.account_id}:role${local.workload_role_path}${each.value}-*"]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.workload_boundary.arn]
+    }
+  }
+  statement {
+    sid = "WorkloadRolesManage"
+    actions = [
+      "iam:DeleteRole",
+      "iam:UpdateRole",
+      "iam:UpdateRoleDescription",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole",
+    ]
+    resources = ["arn:aws:iam::${local.account_id}:role${local.workload_role_path}${each.value}-*"]
   }
   # A repo writes only its own state keys; nobody in CI writes bootstrap state.
   statement {

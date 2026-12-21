@@ -5,10 +5,17 @@ locals {
   domain       = "cert.trentonvanderwert.com"
   github_owner = "vtrenton"
 
-  # One entry per cert-* project. Each has a repo, a cluster and a child zone of the same name.
+  # One entry per cert-* repo. Bootstrap only creates their CI roles; each repo's
+  # own stack creates its cluster and anything that belongs to it alone.
   projects = toset(["infra", "cnpg", "keycloak", "teleport"])
   repos    = { for p in local.projects : p => "cert-${p}" }
-  clusters = { for p in local.projects : p => "arn:aws:eks:${var.region}:${local.account_id}:cluster/cert-${p}" }
+
+  # Any cert-* EKS cluster in this account (for the shared Pod Identity roles).
+  cert_clusters_arn = "arn:aws:eks:${var.region}:${local.account_id}:cluster/cert-*"
+
+  # Roles the cluster stacks create live under this IAM path, so CI can manage
+  # them without being able to touch the CI roles themselves.
+  workload_role_path = "/workload/"
 
   # Bucket names, used here for IAM and created in storage.tf.
   tfstate_bucket          = "cert-tfstate-${local.account_id}"

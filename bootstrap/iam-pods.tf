@@ -1,27 +1,12 @@
-# EKS Pod Identity roles. Each project's cluster stack creates the associations
-# (role ↔ namespace/service account). The trust policy limits which clusters
-# can use each role.
+# Pod Identity roles shared by every cert-* cluster. Each cluster stack creates
+# the associations (role ↔ namespace/service account) and any roles that only
+# its own cluster uses.
 
 locals {
-  pod_roles = {
-    # Shared: any of the four clusters.
-    "cert-lbc"     = keys(local.clusters)
-    "cert-ebs-csi" = keys(local.clusters)
-    "cert-eso"     = keys(local.clusters)
-    # One cluster only.
-    "cert-cnpg-backup" = ["cnpg"]
-    "cert-teleport"    = ["teleport"]
-  }
-  # Per-project DNS role used by both cert-manager and external-dns: cert-<p>-dns.
-  dns_roles = { for p in local.projects : "cert-${p}-dns" => p }
-
-  # Every pod role → the clusters allowed to use it.
-  all_pod_roles = merge(local.pod_roles, { for r, p in local.dns_roles : r => [p] })
+  pod_roles = toset(["cert-lbc", "cert-ebs-csi", "cert-eso", "cert-dns"])
 }
 
 data "aws_iam_policy_document" "pod_trust" {
-  for_each = local.all_pod_roles
-
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
     principals {
@@ -34,17 +19,17 @@ data "aws_iam_policy_document" "pod_trust" {
       values   = [local.account_id]
     }
     condition {
-      test     = "ArnEquals"
+      test     = "ArnLike"
       variable = "aws:SourceArn"
-      values   = [for p in each.value : local.clusters[p]]
+      values   = [local.cert_clusters_arn]
     }
   }
 }
 
 resource "aws_iam_role" "pod" {
-  for_each           = local.all_pod_roles
+  for_each           = local.pod_roles
   name               = each.key
-  assume_role_policy = data.aws_iam_policy_document.pod_trust[each.key].json
+  assume_role_policy = data.aws_iam_policy_document.pod_trust.json
 }
 
 # ---- AWS Load Balancer Controller: upstream policy, v3.8.0 ----
@@ -102,66 +87,13 @@ resource "aws_iam_role_policy" "eso" {
   policy = data.aws_iam_policy_document.eso.json
 }
 
-# ---- CNPG backups (barman-cloud plugin) ----
-data "aws_iam_policy_document" "cnpg_backup" {
-  statement {
-    actions   = ["s3:ListBucket", "s3:GetBucketLocation"]
-    resources = ["arn:aws:s3:::${local.cnpg_backups_bucket}"]
-  }
-  statement {
-    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = ["arn:aws:s3:::${local.cnpg_backups_bucket}/*"]
-  }
-}
-
-resource "aws_iam_role_policy" "cnpg_backup" {
-  name   = "cnpg-backup"
-  role   = aws_iam_role.pod["cert-cnpg-backup"].id
-  policy = data.aws_iam_policy_document.cnpg_backup.json
-}
-
-# ---- Teleport session recordings ----
-data "aws_iam_policy_document" "teleport" {
-  statement {
-    actions = [
-      "s3:ListBucket",
-      "s3:ListBucketVersions",
-      "s3:ListBucketMultipartUploads",
-      "s3:GetBucketVersioning",
-      "s3:GetEncryptionConfiguration",
-      "s3:GetBucketLocation",
-    ]
-    resources = ["arn:aws:s3:::${local.teleport_records_bucket}"]
-  }
-  statement {
-    actions = [
-      "s3:GetObject",
-      "s3:GetObjectVersion",
-      "s3:PutObject",
-      "s3:AbortMultipartUpload",
-      "s3:ListMultipartUploadParts",
-    ]
-    resources = ["arn:aws:s3:::${local.teleport_records_bucket}/*"]
-  }
-}
-
-resource "aws_iam_role_policy" "teleport" {
-  name   = "teleport"
-  role   = aws_iam_role.pod["cert-teleport"].id
-  policy = data.aws_iam_policy_document.teleport.json
-}
-
-# ---- DNS: cert-manager (DNS-01 TXT records) + external-dns, own child zone only ----
-# cert-cnpg also writes the private zone (pg.cnpg.cert.internal).
+# ---- DNS: external-dns + cert-manager (DNS-01) on every cluster ----
+# One parent zone for everyone; external-dns's txtOwnerId keeps clusters off
+# each other's records. Also the private zone (e.g. pg.cnpg.cert.internal).
 data "aws_iam_policy_document" "dns" {
-  for_each = local.dns_roles
-
   statement {
-    actions = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
-    resources = concat(
-      [aws_route53_zone.project[each.value].arn],
-      each.value == "cnpg" ? [aws_route53_zone.internal.arn] : [],
-    )
+    actions   = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
+    resources = [aws_route53_zone.public.arn, aws_route53_zone.internal.arn]
   }
   statement {
     actions   = ["route53:GetChange"]
@@ -174,8 +106,7 @@ data "aws_iam_policy_document" "dns" {
 }
 
 resource "aws_iam_role_policy" "dns" {
-  for_each = local.dns_roles
-  name     = "dns"
-  role     = aws_iam_role.pod[each.key].id
-  policy   = data.aws_iam_policy_document.dns[each.key].json
+  name   = "dns"
+  role   = aws_iam_role.pod["cert-dns"].id
+  policy = data.aws_iam_policy_document.dns.json
 }

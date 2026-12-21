@@ -16,8 +16,8 @@ output "domain" {
   value = local.domain
 }
 
-output "project_zone_ids" {
-  value = { for k, z in aws_route53_zone.project : k => z.zone_id }
+output "public_zone_id" {
+  value = aws_route53_zone.public.zone_id
 }
 
 output "internal_zone_id" {
@@ -52,9 +52,18 @@ output "eks_node_role_arn" {
   value = aws_iam_role.eks_node.arn
 }
 
-# Keyed by role name, e.g. pod_role_arns["cert-lbc"], pod_role_arns["cert-teleport-dns"].
+# Shared Pod Identity roles, keyed by name: cert-lbc, cert-ebs-csi, cert-eso, cert-dns.
 output "pod_role_arns" {
   value = { for k, r in aws_iam_role.pod : k => r.arn }
+}
+
+# Cluster stacks create their own roles with this path and boundary.
+output "workload_role_path" {
+  value = local.workload_role_path
+}
+
+output "workload_boundary_arn" {
+  value = aws_iam_policy.workload_boundary.arn
 }
 
 # Keyed by project; used for the hub's EKS access entries.
@@ -67,6 +76,7 @@ output "ci_plan_role_arns" {
 }
 
 # ---- Storage ----
+# The data buckets stay in bootstrap so they outlive any cluster.
 
 output "tfstate_bucket" {
   value = aws_s3_bucket.tfstate.bucket
