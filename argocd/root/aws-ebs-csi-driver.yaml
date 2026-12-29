@@ -1,0 +1,58 @@
+# EBS CSI driver and the default StorageClass (gp3) on every registered cluster.
+# Like the load balancer controller, it doesn't use the addons label: it has to
+# outlive the workloads so it can detach and delete their volumes.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: aws-ebs-csi-driver
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            argocd.argoproj.io/secret-type: cluster
+  template:
+    metadata:
+      name: "{{ .name }}-aws-ebs-csi-driver"
+    spec:
+      project: default
+      source:
+        repoURL: https://kubernetes-sigs.github.io/aws-ebs-csi-driver
+        chart: aws-ebs-csi-driver
+        targetRevision: 2.70.0
+        helm:
+          releaseName: aws-ebs-csi-driver
+          valuesObject:
+            controller:
+              region: us-east-1
+              serviceAccount:
+                name: ebs-csi-controller-sa
+            helmTester:
+              enabled: false
+            storageClasses:
+              - name: gp3
+                annotations:
+                  storageclass.kubernetes.io/is-default-class: "true"
+                parameters:
+                  type: gp3
+                  encrypted: "true"
+                volumeBindingMode: WaitForFirstConsumer
+                allowVolumeExpansion: true
+      destination:
+        server: "{{ .server }}"
+        namespace: kube-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m
