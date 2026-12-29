@@ -1,0 +1,63 @@
+# external-dns on every cluster labeled addons=true. All clusters write to the
+# same zones; txtOwnerId (the cluster name) keeps each to its own records.
+# Waits for the Gateway API CRDs from envoy-gateway, so it may restart a few
+# times on a new cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: external-dns
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            addons: "true"
+  template:
+    metadata:
+      name: "{{ .name }}-external-dns"
+    spec:
+      project: default
+      source:
+        repoURL: https://kubernetes-sigs.github.io/external-dns
+        chart: external-dns
+        targetRevision: 1.24.0
+        helm:
+          releaseName: external-dns
+          valuesObject:
+            serviceAccount:
+              name: external-dns
+            provider:
+              name: aws
+            # Pod Identity supplies credentials but no region.
+            env:
+              - name: AWS_DEFAULT_REGION
+                value: us-east-1
+            sources:
+              - service
+              - gateway-httproute
+            domainFilters:
+              - cert.trentonvanderwert.com
+              - cert.internal
+            # sync = also delete records whose Service or HTTPRoute is gone.
+            policy: sync
+            registry: txt
+            txtOwnerId: "{{ .name }}"
+      destination:
+        server: "{{ .server }}"
+        namespace: external-dns
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m

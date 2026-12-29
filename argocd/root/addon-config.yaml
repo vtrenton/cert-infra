@@ -1,0 +1,42 @@
+# Our settings for the add-ons (argocd/addon-config): ClusterIssuers,
+# ClusterSecretStore, GatewayClass. Retries until the add-ons CRDs and
+# webhooks are up.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: addon-config
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            addons: "true"
+  template:
+    metadata:
+      name: "{{ .name }}-addon-config"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/vtrenton/cert-infra.git
+        targetRevision: main
+        path: argocd/addon-config
+      destination:
+        server: "{{ .server }}"
+        namespace: envoy-gateway-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - SkipDryRunOnMissingResource=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m

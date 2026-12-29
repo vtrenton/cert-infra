@@ -46,3 +46,27 @@ helm upgrade --install aws-ebs-csi-driver aws-ebs-csi-driver \
   --set 'storageClasses[0].volumeBindingMode=WaitForFirstConsumer' \
   --set 'storageClasses[0].allowVolumeExpansion=true'
 ```
+
+## Shared add-ons
+
+Argo CD installs these on every cluster whose Argo cluster secret has the label
+`addons: "true"` (one ApplicationSet each in `argocd/root/`):
+
+| Add-on | Gives you |
+|---|---|
+| cert-manager | ClusterIssuers `letsencrypt` and `letsencrypt-staging` |
+| external-dns | Records in `cert.trentonvanderwert.com` and `cert.internal` for annotated Services and for HTTPRoutes |
+| External Secrets Operator | ClusterSecretStore `aws-secrets-manager` (reads `<cluster>/*` only) |
+| Envoy Gateway | GatewayClass `envoy` (each Gateway creates one public NLB) |
+
+Our own settings for them are in `argocd/addon-config/`.
+
+Check a cluster (needs no load balancer):
+
+```sh
+kubectl get clusterissuer,clustersecretstore,gatewayclass
+kubectl apply -f test/addons.yaml
+kubectl -n addons-test wait certificate/tls --for=condition=Ready --timeout=5m
+dig +short CNAME addons-test.cert.trentonvanderwert.com @1.1.1.1   # example.com.
+kubectl delete -f test/addons.yaml   # external-dns removes the record too
+```

@@ -1,0 +1,43 @@
+# Envoy Gateway on every cluster labeled addons=true. Its chart also installs the
+# Gateway API CRDs. Costs nothing until a project creates a Gateway (one NLB each).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: envoy-gateway
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            addons: "true"
+  template:
+    metadata:
+      name: "{{ .name }}-envoy-gateway"
+    spec:
+      project: default
+      source:
+        # OCI Helm registry: Argo wants it without oci://
+        repoURL: docker.io/envoyproxy
+        chart: gateway-helm
+        targetRevision: v1.10.1
+        helm:
+          releaseName: envoy-gateway
+      destination:
+        server: "{{ .server }}"
+        namespace: envoy-gateway-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m

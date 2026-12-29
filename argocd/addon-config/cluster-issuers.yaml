@@ -1,0 +1,36 @@
+# Let's Encrypt through DNS-01 on Route53. Credentials come from cert-manager's
+# Pod Identity role (cert-dns). No email: it's optional, and this repo is public.
+# Use letsencrypt-staging while testing; production has strict rate limits.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account
+    solvers:
+      - selector:
+          dnsZones:
+            - cert.trentonvanderwert.com
+        dns01:
+          route53:
+            region: us-east-1
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - selector:
+          dnsZones:
+            - cert.trentonvanderwert.com
+        dns01:
+          route53:
+            region: us-east-1

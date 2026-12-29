@@ -1,0 +1,30 @@
+# Checks the shared add-ons on a cluster. Applied by hand, then deleted; see README.
+# Needs no load balancer: an ExternalName Service becomes a plain CNAME.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: addons-test
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dns
+  namespace: addons-test
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: addons-test.cert.trentonvanderwert.com
+spec:
+  type: ExternalName
+  externalName: example.com
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: tls
+  namespace: addons-test
+spec:
+  secretName: tls
+  dnsNames:
+    - addons-test.cert.trentonvanderwert.com
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-staging
