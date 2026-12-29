@@ -14,7 +14,7 @@ spec:
         valueFiles:
           - $values/argocd/values/argo-cd.yaml
     - repoURL: https://github.com/vtrenton/cert-infra.git
-      targetRevision: main
+      targetRevision: master
       ref: values
   destination:
     server: https://kubernetes.default.svc

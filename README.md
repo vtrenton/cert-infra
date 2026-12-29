@@ -5,7 +5,7 @@ The shared foundation for the cert-* projects, and the hub cluster.
 | Path | What | Applied by |
 |---|---|---|
 | `bootstrap/` | AWS foundation: VPC, DNS zones, IAM roles, buckets, budget | hand only (see `bootstrap/README.md`) |
-| `*.tf` (root) | The `cert-infra` EKS cluster (the hub) and Argo CD | GitHub Actions: plan on PR, apply on `main` after approval |
+| `*.tf` (root) | The `cert-infra` EKS cluster (the hub) and Argo CD | GitHub Actions: plan on PR, apply on `master` after approval |
 | `argocd/` | What Argo CD syncs on the hub (`root/`) and its Helm values | Argo CD |
 
 ## Access

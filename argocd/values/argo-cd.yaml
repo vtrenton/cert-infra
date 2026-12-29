@@ -1,7 +1,7 @@
 # Argo CD Helm values. Used twice:
 #   - argocd.tf, for the one-time install by OpenTofu
 #   - argocd/root/argocd.yaml, where Argo CD then manages itself
-# Change them here; Argo picks it up from main.
+# Change them here; Argo picks it up from master.
 
 dex:
   enabled: false

@@ -1,7 +1,7 @@
 # GitHub Actions → AWS through OIDC. No long-lived keys anywhere.
 # Each repo gets two roles:
 #   cert-<p>-ci-plan   assumed only by pull_request runs of that repo (fork PRs get no OIDC token)
-#   cert-<p>-ci-apply  assumed only by jobs in that repo's "production" environment (main only, you approve)
+#   cert-<p>-ci-apply  assumed only by jobs in that repo's "production" environment (master only, you approve)
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]

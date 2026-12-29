@@ -1,14 +1,14 @@
 # The cert-infra cluster (the hub), from the repo root: plan on PRs (posted as
-# a comment), apply on main after approval. bootstrap/ is never run by CI.
+# a comment), apply on master after approval. bootstrap/ is never run by CI.
 name: cluster
 
 # MANUAL ONLY for now: the hub is applied locally. Running it by hand does an
-# apply (production approval still required, main only). When CI takes over,
+# apply (production approval still required, master only). When CI takes over,
 # replace workflow_dispatch with:
 #   pull_request:
 #     paths: ["*.tf", ".terraform.lock.hcl", "argocd/values/**", ".github/workflows/cluster.yml"]
 #   push:
-#     branches: [main]
+#     branches: [master]
 #     paths: ["*.tf", ".terraform.lock.hcl", "argocd/values/**", ".github/workflows/cluster.yml"]
 on:
   workflow_dispatch:

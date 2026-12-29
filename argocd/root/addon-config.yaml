@@ -21,7 +21,7 @@ spec:
       project: default
       source:
         repoURL: https://github.com/vtrenton/cert-infra.git
-        targetRevision: main
+        targetRevision: master
         path: argocd/addon-config
       destination:
         server: "{{ .server }}"

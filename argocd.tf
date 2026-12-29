@@ -40,7 +40,7 @@ resource "helm_release" "argocd_root" {
         project   = "default"
         source = {
           repoURL        = "https://github.com/vtrenton/cert-infra.git"
-          targetRevision = "main"
+          targetRevision = "master"
           path           = "argocd/root"
         }
         destination = {
