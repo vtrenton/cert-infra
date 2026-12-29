@@ -11,7 +11,7 @@ metadata:
   name: dns
   namespace: addons-test
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: addons-test.cert.trentonvanderwert.com
+    external-dns.kubernetes.io/hostname: addons-test.cert.trentonvanderwert.com
 spec:
   type: ExternalName
   externalName: example.com
