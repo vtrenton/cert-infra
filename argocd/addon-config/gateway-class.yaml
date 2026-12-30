@@ -27,5 +27,7 @@ spec:
         annotations:
           service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
           service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+          # One Envoy pod, three zones: without this, only the pod's own zone answers.
+          service.beta.kubernetes.io/aws-load-balancer-attributes: load_balancing.cross_zone.enabled=true
           # Envoy sees the visitor's address instead of the load balancer's.
           service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=true
