@@ -68,6 +68,8 @@ data "aws_iam_policy_document" "eso" {
       "secretsmanager:GetSecretValue",
       "secretsmanager:TagResource",
       "secretsmanager:DeleteSecret",
+      # ESO calls this on every update, even though we set no resource policies.
+      "secretsmanager:DeleteResourcePolicy",
     ]
     resources = [
       "arn:aws:secretsmanager:${var.region}:${local.account_id}:secret:cert-keycloak/*",
