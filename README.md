@@ -26,7 +26,7 @@ Argo CD installs these on every cluster whose Argo cluster secret has the label
 |---|---|
 | cert-manager | ClusterIssuers `letsencrypt` and `letsencrypt-staging` |
 | external-dns | Records in `cert.trentonvanderwert.com` and `cert.internal` for annotated Services and for HTTPRoutes |
-| External Secrets Operator | ClusterSecretStore `aws-secrets-manager` (reads `<cluster>/*` only) |
+| External Secrets Operator | ClusterSecretStore `aws-secrets-manager` (reads `<cluster>/*`; the exceptions are in `bootstrap/iam-pods.tf`) |
 | Envoy Gateway | GatewayClass `envoy` (each Gateway creates one public NLB) |
 
 Our own settings for them are in `argocd/addon-config/`.

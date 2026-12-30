@@ -52,7 +52,8 @@ resource "aws_iam_role_policy_attachment" "ebs_csi" {
 # ---- External Secrets Operator ----
 # Secrets are named <cluster>/<name>, e.g. cert-teleport/license.
 # Each cluster reads only its own prefix (eks-cluster-name is a Pod Identity session tag).
-# cert-cnpg may also write into cert-keycloak/ and cert-teleport/ (PushSecret of DB credentials).
+# cert-cnpg may also write into cert-keycloak/ and cert-teleport/ (PushSecret of DB credentials),
+# and cert-keycloak into cert-teleport/oidc.
 data "aws_iam_policy_document" "eso" {
   statement {
     sid       = "ReadOwnPrefix"
@@ -79,6 +80,25 @@ data "aws_iam_policy_document" "eso" {
       test     = "StringEquals"
       variable = "aws:PrincipalTag/eks-cluster-name"
       values   = ["cert-cnpg"]
+    }
+  }
+  # The OIDC client secret that Keycloak and Teleport share. cert-keycloak
+  # generates it once and reads it back; cert-teleport reads it as its own.
+  statement {
+    sid = "KeycloakOidcSecret"
+    actions = [
+      "secretsmanager:CreateSecret",
+      "secretsmanager:PutSecretValue",
+      "secretsmanager:DescribeSecret",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:TagResource",
+      "secretsmanager:DeleteResourcePolicy",
+    ]
+    resources = ["arn:aws:secretsmanager:${var.region}:${local.account_id}:secret:cert-teleport/oidc*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:PrincipalTag/eks-cluster-name"
+      values   = ["cert-keycloak"]
     }
   }
 }
