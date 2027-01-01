@@ -11,7 +11,7 @@ data "aws_iam_policy_document" "ci_trust" {
   for_each = {
     for pair in setproduct(tolist(local.projects), ["plan", "apply"]) :
     "${pair[0]}-${pair[1]}" => {
-      repo = local.repos[pair[0]]
+      repo = local.github_subjects[pair[0]]
       sub  = pair[1] == "plan" ? "pull_request" : "environment:production"
     }
   }
@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "ci_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.github_owner}/${each.value.repo}:${each.value.sub}"]
+      values   = ["${each.value.repo}:${each.value.sub}"]
     }
   }
 }
